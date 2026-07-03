@@ -1,28 +1,37 @@
-# ◈ AUTOSCAN · 智能选车终端
+<div align="right">English | <a href="./README.zh-CN.md">简体中文</a></div>
 
-赛博朋克终端风格的选车对比工具：按预算、能源类型、油耗、抗扭刚度、是否的士常用车型等条件
-筛选排序国产/合资车型，帮你在 10 万级预算里快速锁定候选清单。
+# ◈ AUTOSCAN · Cyberpunk Car-Picker Terminal
 
-> 界面致敬老式 CRT 终端：扫描线 + 霓虹呼吸灯光（青色 7s / 品红 11s 双层错相），Orbitron + Share Tech Mono 字体。
+A car comparison tool styled as a retro CRT terminal: filter and rank China-market cars by
+budget, energy type, fuel consumption, torsional rigidity and taxi-fleet popularity —
+quickly shortlist candidates in the ¥100k class.
 
-## 功能
+> Visuals homage old CRT terminals: scanlines + breathing neon glow (cyan 7 s / magenta 11 s,
+> phase-shifted), Orbitron + Share Tech Mono typography.
 
-- 🎛 **多维筛选**：混动 / 纯油切换、落地价区间双滑块（3–15 万，0.5 万步进）、的士常用车型开关、抗扭刚度门槛
-- 📊 **排序**：价格 / 油耗 / 抗扭刚度升降序
-- 🚕 **的士车型标注**：网约车/出租车高频车型（秦、帝豪、轩逸、卡罗拉…）单独标记——出租车愿意长期用的车通常皮实省油
-- 💾 **本地数据库**：`data.js` 内置车型数据（车名/品牌/类型/落地价/亏电油耗/抗扭刚度/驾照要求/备注），可手动增改
-- 🕷 **配套爬虫**（`crawler/`，Python）：从汽车之家等站点按 `config.py` 里的条件（价格上限、油耗上限、最低抗扭刚度、排除纯电等）抓取车型数据；`crawler.html` 提供网页端抓取入口
-- 🖥 终端仪表：实时时钟、匹配数量、系统状态灯
+## Features
 
-## 运行
+- 🎛 **Multi-dimensional filters**: hybrid / petrol toggle, landed-price range slider
+  (¥30–150k, ¥5k steps), taxi-fleet-model switch, torsional-rigidity threshold
+- 📊 **Sorting**: price / fuel consumption / rigidity, ascending or descending
+- 🚕 **Taxi-fleet badges**: models favored by ride-hailing & taxi fleets (Qin, Emgrand, Sylphy,
+  Corolla…) — cars that fleets keep for years tend to be durable and cheap to run
+- 💾 **Local database**: `data.js` holds model / brand / type / landed price / real-world fuel use /
+  rigidity / license requirement / notes — edit freely
+- 🕷 **Companion crawler** (`crawler/`, Python): scrapes car-listing sites using the thresholds in
+  `config.py` (price caps, fuel caps, min rigidity, EV exclusion); `crawler.html` offers a
+  browser-based entry
+- 🖥 Terminal dashboard: live clock, match counter, system status lights
 
-主页面零依赖，直接打开：
+## Run
+
+The main page is dependency-free:
 
 ```bash
 open index.html
 ```
 
-爬虫（可选，更新车型数据用）：
+Crawler (optional, to refresh data):
 
 ```bash
 cd crawler
@@ -30,15 +39,20 @@ pip install -r requirements.txt
 python multi_scraper.py
 ```
 
-## 数据口径说明
+## Data notes
 
-- **落地价**：估算含购置税/保险后的到手价，仅供参考
-- **亏电油耗**：混动车电量耗尽后的油耗（比官方综合油耗更接近真实）
-- **抗扭刚度**：kN·m/°，粗略反映车身刚性，数据来自公开评测，部分为估值
+- **Landed price**: estimated on-the-road price incl. tax/insurance — reference only
+- **Real-world fuel use**: hybrid consumption with a depleted battery (closer to reality than
+  official combined figures)
+- **Torsional rigidity**: kN·m/°, rough proxy for body stiffness, from public tests (some estimated)
 
 ## Roadmap
 
-- [ ] 车型数据接入实时 API / 定期爬虫更新
-- [ ] 收藏对比：勾选多辆并排对比参数
-- [ ] 保值率、保养成本维度
-- [ ] 移动端布局
+- [ ] Live data API / scheduled crawler refresh
+- [ ] Side-by-side comparison of starred models
+- [ ] Resale value & maintenance cost dimensions
+- [ ] Mobile layout
+
+## License
+
+MIT
