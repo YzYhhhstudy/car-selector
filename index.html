@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AUTOSCAN // 智能选车终端</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&family=Noto+Sans+SC:wght@300;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- 扫描线效果 -->
+    <div class="scanlines"></div>
+    
+    <!-- CRT 闪烁效果 -->
+    <div class="crt-flicker"></div>
+
+    <!-- 顶部状态栏 -->
+    <header class="header">
+        <div class="header-left">
+            <div class="logo-box">
+                <span class="logo-icon">◈</span>
+                <div class="logo-text">
+                    <span class="logo-main">AUTOSCAN</span>
+                    <span class="logo-sub">VEHICLE SELECTION TERMINAL v2.4</span>
+                </div>
+            </div>
+        </div>
+        <div class="header-center">
+            <div class="status-display">
+                <span class="status-label">SYSTEM</span>
+                <span class="status-value online">ONLINE</span>
+            </div>
+            <div class="status-display">
+                <span class="status-label">DATABASE</span>
+                <span class="status-value" id="db-status">LOCAL</span>
+            </div>
+            <div class="status-display">
+                <span class="status-label">MATCHES</span>
+                <span class="status-value highlight" id="car-count">0</span>
+            </div>
+        </div>
+        <div class="header-right">
+            <div class="time-display" id="time-display">--:--:--</div>
+        </div>
+    </header>
+
+    <!-- 主界面 -->
+    <main class="main">
+        <!-- 左侧控制面板 -->
+        <aside class="control-panel">
+            <div class="panel-header">
+                <span class="panel-icon">▣</span>
+                <span>FILTER MATRIX</span>
+            </div>
+
+            <div class="control-section">
+                <div class="section-title">
+                    <span class="title-decorator">//</span> POWER TYPE
+                </div>
+                <div class="toggle-group">
+                    <label class="cyber-toggle active">
+                        <input type="checkbox" id="filter-hybrid" checked>
+                        <span class="toggle-track"></span>
+                        <span class="toggle-label">⚡ HYBRID</span>
+                    </label>
+                    <label class="cyber-toggle active">
+                        <input type="checkbox" id="filter-fuel" checked>
+                        <span class="toggle-track"></span>
+                        <span class="toggle-label">🔥 FUEL</span>
+                    </label>
+                </div>
+            </div>
+
+            <div class="control-section">
+                <div class="section-title">
+                    <span class="title-decorator">//</span> PRICE RANGE
+                </div>
+                <div class="price-meter">
+                    <div class="meter-display">
+                        <span class="meter-value" id="price-min-val">5.0</span>
+                        <span class="meter-unit">万</span>
+                        <span class="meter-separator">━━━</span>
+                        <span class="meter-value" id="price-max-val">10.0</span>
+                        <span class="meter-unit">万</span>
+                    </div>
+                    <div class="meter-bar">
+                        <div class="meter-fill" id="price-fill"></div>
+                    </div>
+                    <div class="meter-controls">
+                        <input type="range" id="price-min" min="3" max="15" value="5" step="0.5">
+                        <input type="range" id="price-max" min="3" max="15" value="10" step="0.5">
+                    </div>
+                </div>
+            </div>
+
+            <div class="control-section">
+                <div class="section-title">
+                    <span class="title-decorator">//</span> FUEL LIMIT
+                </div>
+                <div class="data-grid">
+                    <div class="data-cell">
+                        <span class="cell-label">HYBRID</span>
+                        <span class="cell-value neon-cyan">≤4.8L</span>
+                    </div>
+                    <div class="data-cell">
+                        <span class="cell-label">FUEL</span>
+                        <span class="cell-value neon-orange">≤6.0L</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="control-section">
+                <div class="section-title">
+                    <span class="title-decorator">//</span> OPTIONS
+                </div>
+                <label class="cyber-checkbox">
+                    <input type="checkbox" id="filter-taxi" checked>
+                    <span class="checkbox-box"></span>
+                    <span class="checkbox-label">TAXI PRIORITY</span>
+                </label>
+                <label class="cyber-checkbox">
+                    <input type="checkbox" id="filter-torsion">
+                    <span class="checkbox-box"></span>
+                    <span class="checkbox-label">TORSION ≥35 kN·m/°</span>
+                </label>
+            </div>
+
+            <div class="control-section">
+                <button class="cyber-btn primary" id="btn-crawl">
+                    <span class="btn-icon">◉</span>
+                    <span class="btn-text">SCAN NETWORK</span>
+                    <span class="btn-glow"></span>
+                </button>
+                <div class="btn-hint">需要 CORS 扩展支持</div>
+            </div>
+        </aside>
+
+        <!-- 数据展示区 -->
+        <section class="data-viewport">
+            <!-- 工具栏 -->
+            <div class="viewport-toolbar">
+                <div class="toolbar-left">
+                    <select id="sort-select" class="cyber-select">
+                        <option value="price-asc">PRICE ↑</option>
+                        <option value="price-desc">PRICE ↓</option>
+                        <option value="fuel-asc">FUEL ↑</option>
+                        <option value="name">NAME</option>
+                    </select>
+                </div>
+                <div class="toolbar-right">
+                    <button class="view-btn active" data-view="grid">▦</button>
+                    <button class="view-btn" data-view="list">☰</button>
+                </div>
+            </div>
+
+            <!-- 加载动画 -->
+            <div class="loading-screen" id="loading">
+                <div class="loading-spinner">
+                    <div class="spinner-ring"></div>
+                    <div class="spinner-ring"></div>
+                    <div class="spinner-ring"></div>
+                </div>
+                <div class="loading-text">SCANNING DATABASE...</div>
+            </div>
+
+            <!-- 车辆列表 -->
+            <div class="car-grid" id="car-list"></div>
+
+            <!-- 空状态 -->
+            <div class="empty-state" id="empty-state">
+                <div class="empty-icon">◇</div>
+                <div class="empty-title">NO MATCHES FOUND</div>
+                <div class="empty-desc">调整筛选参数或扫描网络获取更多数据</div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 爬取弹窗 -->
+    <div class="modal-overlay" id="crawl-modal">
+        <div class="modal-box">
+            <div class="modal-header">
+                <span class="modal-title">◉ NETWORK SCANNER</span>
+                <button class="modal-close" id="modal-close">✕</button>
+            </div>
+            <div class="terminal-output" id="crawl-log">
+                <div class="terminal-line system">AUTOSCAN NETWORK MODULE v2.4</div>
+                <div class="terminal-line system">等待指令...</div>
+            </div>
+            <div class="modal-actions">
+                <button class="cyber-btn primary" id="btn-start-crawl">
+                    <span class="btn-text">▶ EXECUTE</span>
+                </button>
+                <button class="cyber-btn secondary" id="btn-apply-crawl" disabled>
+                    <span class="btn-text">✓ APPLY DATA</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script src="data.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>

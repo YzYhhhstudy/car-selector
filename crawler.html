@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>汽车数据爬取工具</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            color: #fff;
+            padding: 20px;
+        }
+        .container { max-width: 900px; margin: 0 auto; }
+        h1 { text-align: center; margin-bottom: 20px; }
+        .info-box {
+            background: rgba(255, 193, 7, 0.1);
+            border: 1px solid #ffc107;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 20px;
+        }
+        .info-box h3 { color: #ffc107; margin-bottom: 10px; }
+        .btn {
+            background: #64ffda;
+            color: #1a1a2e;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            margin: 5px;
+        }
+        .btn:hover { background: #4ecdc4; }
+        .btn:disabled { background: #666; cursor: not-allowed; }
+        .btn-secondary { background: #8892b0; }
+        #log {
+            background: #0d1117;
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 20px;
+            height: 400px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 13px;
+            white-space: pre-wrap;
+        }
+        .log-info { color: #64ffda; }
+        .log-warn { color: #ffc107; }
+        .log-error { color: #ff6b6b; }
+        .log-success { color: #4ecdc4; }
+        #result {
+            margin-top: 20px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 8px;
+            padding: 15px;
+            display: none;
+        }
+        #result textarea {
+            width: 100%;
+            height: 300px;
+            background: #0d1117;
+            color: #fff;
+            border: none;
+            border-radius: 8px;
+            padding: 10px;
+            font-family: monospace;
+            font-size: 12px;
+        }
+        .stats { margin: 15px 0; font-size: 18px; }
+        .stats span { color: #64ffda; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🚗 汽车数据爬取工具</h1>
+        
+        <div class="info-box">
+            <h3>⚠️ 使用说明</h3>
+            <p>由于浏览器跨域限制，直接爬取会被阻止。请按以下步骤操作：</p>
+            <ol style="margin-left: 20px; margin-top: 10px; line-height: 1.8;">
+                <li>安装浏览器扩展 <strong>CORS Unblock</strong> 或 <strong>Allow CORS</strong></li>
+                <li>启用扩展后点击下方按钮开始爬取</li>
+                <li>或者使用"手动导入"功能，从汽车网站复制数据</li>
+            </ol>
+        </div>
+
+        <div style="text-align: center;">
+            <button class="btn" onclick="startCrawl()">🔍 开始爬取</button>
+            <button class="btn btn-secondary" onclick="showManualImport()">📋 手动导入</button>
+            <button class="btn btn-secondary" onclick="exportData()">💾 导出数据</button>
+        </div>
+
+        <div id="log"></div>
+
+        <div id="result">
+            <div class="stats">共获取 <span id="count">0</span> 款符合条件的车型</div>
+            <textarea id="output" readonly></textarea>
+            <div style="margin-top: 10px;">
+                <button class="btn" onclick="copyToClipboard()">📋 复制到剪贴板</button>
+                <button class="btn btn-secondary" onclick="downloadJS()">⬇️ 下载 data.js</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const CONFIG = {
+            hybridMaxPrice: 100000,
+            fuelMaxPrice: 70000,
+            hybridMaxFuel: 4.8,
+            fuelMaxFuel: 6.0,
+            minTorsion: 35,
+            excludeEV: true
+        };
+
+        const TAXI_KEYWORDS = ["秦", "帝豪", "逸动", "艾瑞泽", "捷达", "桑塔纳", "朗逸", "轩逸", "卡罗拉", "雷凌", "启源", "驱逐舰", "风云"];
+
+        let cars = {};
+        const logEl = document.getElementById('log');
+
+        function log(msg, type = 'info') {
+            const time = new Date().toLocaleTimeString();
+            logEl.innerHTML += `<span class="log-${type}">[${time}] ${msg}</span>\n`;
+            logEl.scrollTop = logEl.scrollHeight;
+        }
+
+        function isTaxi(name) {
+            return TAXI_KEYWORDS.some(kw => name.includes(kw));
+        }
+
+        function getCarType(fuelText) {
+            if (!fuelText) return 'unknown';
+            fuelText = fuelText.toLowerCase();
+            if (['纯电', '电动', 'ev'].some(x => fuelText.includes(x))) return 'ev';
+            if (['插电', '混动', 'phev', '增程', 'dmi', 'dm-i', 'hi·p'].some(x => fuelText.includes(x))) return 'hybrid';
+            return 'fuel';
+        }
+
+        function filterCar(car) {
+            const t = car.type;
+            if (CONFIG.excludeEV && t === 'ev') return false;
+            
+            const price = car.price || 0;
+            if (t === 'hybrid' && price > CONFIG.hybridMaxPrice) return false;
+            if (t === 'fuel' && price > CONFIG.fuelMaxPrice) return false;
+            
+            const fuel = car.fuelConsumption;
+            if (fuel) {
+                if (t === 'hybrid' && fuel > CONFIG.hybridMaxFuel) return false;
+                if (t === 'fuel' && fuel > CONFIG.fuelMaxFuel) return false;
+            }
+            return true;
+        }
+
+        function addCar(car) {
+            const key = car.name?.trim();
+            if (key && filterCar(car)) {
+                if (!cars[key]) {
+                    cars[key] = car;
+                    log(`✓ ${key} (${car.type}) ¥${(car.price/10000).toFixed(1)}万`, 'success');
+                }
+            }
+        }
+
+        async function fetchDongchedi() {
+            log('正在爬取懂车帝...', 'info');
+            
+            const priceRanges = ['0-7', '7-10'];
+            
+            for (const priceRange of priceRanges) {
+                try {
+                    const url = `https://www.dongchedi.com/motor/pc/car/rank_data?aid=1839&app_name=auto_web_pc&city_name=广州&count=100&offset=0&rank_data_type=11&price=${priceRange}&series_type=1`;
+                    
+                    const resp = await fetch(url);
+                    const data = await resp.json();
+                    
+                    if (data.status === 0) {
+                        const items = data.data?.list || [];
+                        log(`懂车帝 ${priceRange}万: 获取 ${items.length} 款`, 'info');
+                        
+                        for (const item of items) {
+                            const fuelForm = item.fuel_form || '';
+                            addCar({
+                                name: item.series_name || '',
+                                brand: item.brand_name || '',
+                                type: getCarType(fuelForm),
+                                price: (item.min_price || 0) * 10000,
+                                fuelConsumption: null,
+                                torsionStiffness: null,
+                                isTaxi: isTaxi(item.series_name || ''),
+                                notes: fuelForm,
+                                source: 'dongchedi'
+                            });
+                        }
+                    }
+                } catch (e) {
+                    log(`懂车帝爬取失败: ${e.message}`, 'error');
+                }
+            }
+        }
+
+        async function startCrawl() {
+            cars = {};
+            logEl.innerHTML = '';
+            log('========== 开始爬取 ==========', 'info');
+            log(`筛选条件: 混动≤${CONFIG.hybridMaxPrice/10000}万 纯油≤${CONFIG.fuelMaxPrice/10000}万`, 'info');
+            
+            try {
+                await fetchDongchedi();
+            } catch (e) {
+                log(`爬取出错: ${e.message}`, 'error');
+                log('提示: 请安装 CORS Unblock 扩展并启用', 'warn');
+            }
+            
+            const count = Object.keys(cars).length;
+            log(`========== 完成 ==========`, 'info');
+            log(`共获取 ${count} 款符合条件的车型`, 'success');
+            
+            if (count > 0) {
+                showResult();
+            }
+        }
+
+        function showResult() {
+            const resultEl = document.getElementById('result');
+            const countEl = document.getElementById('count');
+            const outputEl = document.getElementById('output');
+            
+            const carList = Object.values(cars).sort((a, b) => {
+                if (a.isTaxi && !b.isTaxi) return -1;
+                if (!a.isTaxi && b.isTaxi) return 1;
+                return a.price - b.price;
+            });
+            
+            countEl.textContent = carList.length;
+            
+            const jsData = carList.map(car => ({
+                name: car.name,
+                brand: car.brand,
+                type: car.type,
+                price: Math.round(car.price),
+                fuelConsumption: car.fuelConsumption,
+                torsionStiffness: car.torsionStiffness,
+                isTaxi: car.isTaxi,
+                license: "C1",
+                notes: car.notes || ""
+            }));
+            
+            const jsContent = `// 车型数据库 - 自动生成
+// 更新时间: ${new Date().toLocaleString()}
+const carDatabase = ${JSON.stringify(jsData, null, 2)};`;
+            
+            outputEl.value = jsContent;
+            resultEl.style.display = 'block';
+        }
+
+        function copyToClipboard() {
+            const outputEl = document.getElementById('output');
+            outputEl.select();
+            document.execCommand('copy');
+            log('已复制到剪贴板！', 'success');
+        }
+
+        function downloadJS() {
+            const outputEl = document.getElementById('output');
+            const blob = new Blob([outputEl.value], { type: 'text/javascript' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'data.js';
+            a.click();
+            URL.revokeObjectURL(url);
+            log('已下载 data.js', 'success');
+        }
+
+        function exportData() {
+            if (Object.keys(cars).length === 0) {
+                log('没有数据可导出', 'warn');
+                return;
+            }
+            showResult();
+        }
+
+        function showManualImport() {
+            const json = prompt('请粘贴从汽车网站复制的JSON数据:');
+            if (!json) return;
+            
+            try {
+                const data = JSON.parse(json);
+                if (Array.isArray(data)) {
+                    data.forEach(item => {
+                        addCar({
+                            name: item.name || item.series_name || '',
+                            brand: item.brand || item.brand_name || '',
+                            type: getCarType(item.fuel_form || item.fuelType || ''),
+                            price: (item.price || item.min_price || 0) * (item.price > 1000 ? 1 : 10000),
+                            fuelConsumption: item.fuelConsumption,
+                            torsionStiffness: null,
+                            isTaxi: isTaxi(item.name || item.series_name || ''),
+                            notes: '',
+                            source: 'manual'
+                        });
+                    });
+                    log(`手动导入 ${data.length} 条数据`, 'success');
+                    showResult();
+                }
+            } catch (e) {
+                log(`JSON解析失败: ${e.message}`, 'error');
+            }
+        }
+    </script>
+</body>
+</html>
